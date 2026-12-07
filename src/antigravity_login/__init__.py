@@ -1,0 +1,61 @@
+"""Antigravity login via Google OAuth2 PKCE, Hermes-style."""
+
+from .discovery import AccountInfo, discover_account, fetch_userinfo, load_code_assist, onboard_user
+from .loopback import LoopbackCallbackServer
+from .oauth import (
+    ANTIGRAVITY_CLIENT_ID,
+    AUTHORIZE_URL,
+    LOOPBACK_CALLBACK_PATH,
+    MANUAL_REDIRECT_URI,
+    SCOPES,
+    TOKEN_URL,
+    AntigravityOAuthError,
+    build_authorize_url,
+    exchange_code,
+    generate_pkce,
+    generate_state,
+    get_client_id,
+    get_client_secret,
+    parse_pasted_redirect,
+    refresh_token,
+)
+from .storage import (
+    DEFAULT_TOKEN_PATH,
+    is_expired,
+    load_metadata,
+    load_tokens,
+    resolve_token,
+    save_tokens,
+    to_hermes_pool_entry,
+)
+
+__all__ = [
+    "ANTIGRAVITY_CLIENT_ID",
+    "AUTHORIZE_URL",
+    "DEFAULT_TOKEN_PATH",
+    "LOOPBACK_CALLBACK_PATH",
+    "MANUAL_REDIRECT_URI",
+    "SCOPES",
+    "TOKEN_URL",
+    "AccountInfo",
+    "AntigravityOAuthError",
+    "LoopbackCallbackServer",
+    "build_authorize_url",
+    "discover_account",
+    "exchange_code",
+    "fetch_userinfo",
+    "generate_pkce",
+    "generate_state",
+    "get_client_id",
+    "get_client_secret",
+    "is_expired",
+    "load_code_assist",
+    "load_metadata",
+    "load_tokens",
+    "onboard_user",
+    "parse_pasted_redirect",
+    "refresh_token",
+    "resolve_token",
+    "save_tokens",
+    "to_hermes_pool_entry",
+]
