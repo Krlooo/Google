@@ -19,6 +19,7 @@ from .oauth import (
     parse_pasted_redirect,
     refresh_token,
 )
+from .proxy import DEFAULT_API_BASE, FALLBACK_MODELS, ProxyState, ProxyError, run_proxy
 from .storage import (
     DEFAULT_TOKEN_PATH,
     is_expired,
@@ -32,7 +33,9 @@ from .storage import (
 __all__ = [
     "ANTIGRAVITY_CLIENT_ID",
     "AUTHORIZE_URL",
+    "DEFAULT_API_BASE",
     "DEFAULT_TOKEN_PATH",
+    "FALLBACK_MODELS",
     "LOOPBACK_CALLBACK_PATH",
     "MANUAL_REDIRECT_URI",
     "SCOPES",
@@ -40,6 +43,8 @@ __all__ = [
     "AccountInfo",
     "AntigravityOAuthError",
     "LoopbackCallbackServer",
+    "ProxyError",
+    "ProxyState",
     "build_authorize_url",
     "discover_account",
     "exchange_code",
@@ -56,6 +61,7 @@ __all__ = [
     "parse_pasted_redirect",
     "refresh_token",
     "resolve_token",
+    "run_proxy",
     "save_tokens",
     "to_hermes_pool_entry",
 ]

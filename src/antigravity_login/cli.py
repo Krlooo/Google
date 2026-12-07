@@ -17,7 +17,7 @@ import webbrowser
 from pathlib import Path
 from typing import Optional
 
-from . import discovery, oauth, storage
+from . import discovery, oauth, proxy, storage
 from .loopback import LoopbackCallbackServer
 
 
@@ -214,6 +214,28 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0 if valid else 1
 
 
+def cmd_proxy(args: argparse.Namespace) -> int:
+    path = _token_path(args)
+    if storage.load_tokens(path) is None:
+        print("No stored credential; run 'antigravity-login add' first.", file=sys.stderr)
+        return 1
+    server = proxy.run_proxy(
+        host=args.host,
+        port=args.port,
+        path=path,
+        model=args.model,
+    )
+    host, port = server.server_address[:2]
+    print(f"antigravity proxy listening on http://{host}:{port}/v1 (ctrl-c to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def cmd_token(args: argparse.Namespace) -> int:
     path = _token_path(args)
     try:
@@ -270,6 +292,16 @@ def build_parser() -> argparse.ArgumentParser:
     token = sub.add_parser("token", help="print a valid access token (auto-refreshing if expired)")
     token.add_argument("--path", help="credential file path")
     token.set_defaults(func=cmd_token)
+
+    proxy_cmd = sub.add_parser(
+        "proxy",
+        help="run an OpenAI-compatible localhost proxy backed by the Antigravity login",
+    )
+    proxy_cmd.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    proxy_cmd.add_argument("--port", type=int, default=8787, help="bind port (default: 8787)")
+    proxy_cmd.add_argument("--path", help="credential file path")
+    proxy_cmd.add_argument("--model", help="default model when a request omits one")
+    proxy_cmd.set_defaults(func=cmd_proxy)
     return parser
 
 

@@ -75,6 +75,7 @@ pip install -e .
 | `antigravity-login verify` | Resolves a valid token (auto-refreshing if needed) and verifies it live against Google `userinfo` and `cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`. |
 | `antigravity-login refresh` | Forces a `refresh_token` exchange and atomically updates the credential file while preserving account metadata. |
 | `antigravity-login token` | Prints a valid `access_token` to stdout (auto-refreshing when within 60 s of expiry), ready for `key_cmd` or shell scripts. |
+| `antigravity-login proxy` | Runs an OpenAI-compatible localhost proxy (`--host`, `--port`, `--path`, `--model`) backed by the Antigravity login, so OpenAI-speaking clients (e.g. Hermes Agent) can use Antigravity models. |
 
 All commands accept `--path <file>` to store or inspect credentials outside the default `agy` path (`~/.gemini/antigravity-cli/antigravity-oauth-token`).
 
@@ -151,6 +152,27 @@ except AntigravityOAuthError as exc:
 pool_entry = to_hermes_pool_entry()
 ```
 
+### 3. OpenAI-Compatible Proxy (Hermes as a Model Provider)
+
+Hermes Agent connects to custom providers through any OpenAI-compatible `base_url` with a `chat_completions` transport. The proxy translates that schema into Antigravity's native `v1internal` API (Gemini-style `contents`) and relays responses back as OpenAI `chat.completion` / `chat.completion.chunk` objects, including streaming:
+
+```bash
+antigravity-login proxy --port 8787
+```
+
+Then point Hermes at it (zero patches):
+
+```yaml
+# ~/.hermes/config.yaml
+providers:
+  antigravity:
+    base_url: http://127.0.0.1:8787/v1
+    key_cmd: antigravity-login token
+    transport: chat_completions
+```
+
+`GET /v1/models` lists the account's available models via `fetchAvailableModels` (with a documented static fallback when the inventory call fails). `POST /v1/chat/completions` accepts `{model, messages, stream?, max_tokens?, temperature?, top_p?, stop?, tools?}` and translates per the OpenAI→Gemini rules (system → `systemInstruction`, assistant → `model`, tool calls → `functionCall`/`functionResponse`, `max_tokens` → `maxOutputTokens`, etc.).
+
 ---
 
 ## Credential Storage & Security
@@ -183,7 +205,7 @@ Credentials are written atomically (`mkstemp` + `fsync` + `os.replace`, `0600` o
 
 ## Development & Testing
 
-All 29 tests run in ~1 second against local fake HTTP servers (`http.server`) with **zero external network calls**:
+All 41 tests run in ~2 seconds against local fake HTTP servers (`http.server`) with **zero external network calls**:
 
 ```bash
 python -m pytest -v
@@ -195,6 +217,7 @@ python -m pytest -v
 - [x] Automatic local loopback callback (`127.0.0.1:<ephemeral>/auth/callback`) + headless `--manual` paste mode
 - [x] Google `userinfo` + Cloud Code Assist `loadCodeAssist` / `onboardUser` project discovery
 - [x] Atomic `0600` `agy`-compatible persistence with metadata-preserving refresh
+- [x] OpenAI-compatible proxy (`/v1/models`, `/v1/chat/completions`, streaming) for Hermes Agent and other OpenAI-speaking clients
 - [x] Live end-to-end verified (`add`, `status`, `refresh`, `verify`) against real Google OAuth & Cloud Code Assist
 
 ---
