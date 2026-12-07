@@ -9,12 +9,13 @@ from antigravity_login import discovery
 
 class _FakeGoogleApiHandler(http.server.BaseHTTPRequestHandler):
     routes: dict[str, list[tuple[int, dict]]] = {}
-    seen: list[tuple[str, str, dict | None]] = []
+    seen: list[tuple[str, str, dict | None, str]] = []
 
     def _respond(self):
         length = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(length).decode("utf-8")) if length else None
-        self.__class__.seen.append((self.command, self.path, body))
+        user_agent = self.headers.get("User-Agent", "")
+        self.__class__.seen.append((self.command, self.path, body, user_agent))
         queue = self.__class__.routes.get(self.path, [(404, {"error": "not_found"})])
         status, payload = queue.pop(0) if len(queue) > 1 else queue[0]
         raw = json.dumps(payload).encode("utf-8")
@@ -116,3 +117,29 @@ def test_normalize_project_id_strips_prefix_and_rejects_invalid():
     assert discovery.normalize_project_id("  demo-123  ") == "demo-123"
     assert discovery.normalize_project_id("") is None
     assert discovery.normalize_project_id("bad/path") is None
+
+
+def _seen_user_agents(handler):
+    return [req[3] for req in handler.seen]
+
+
+def test_all_google_requests_send_antigravity_user_agent(fake_api, monkeypatch):
+    monkeypatch.setenv("ANTIGRAVITY_IDE_VERSION", "1.23.2")
+    base, handler = fake_api
+    handler.routes = {
+        "/userinfo": [(200, {"id": "sub-789", "email": "ua@example.com"})],
+        "/v1internal:loadCodeAssist": [
+            (200, {"cloudaicompanionProject": "projects/ua-proj", "currentTier": {"id": "free-tier"}})
+        ],
+    }
+
+    discovery.discover_account(
+        "ya29.token",
+        userinfo_url=f"{base}/userinfo",
+        prod_api=base,
+        daily_api=base,
+    )
+
+    assert len(handler.seen) == 2
+    for req in handler.seen:
+        assert req[3].startswith("antigravity/1.23.2 "), f"{req[1]} sent UA {req[3]!r}"

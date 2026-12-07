@@ -9,19 +9,19 @@ from __future__ import annotations
 
 import base64
 import json
-import platform
+
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from .useragent import DEFAULT_IDE_VERSION, antigravity_user_agent
+
 USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
 PROD_API = "https://cloudcode-pa.googleapis.com"
 DAILY_API = "https://daily-cloudcode-pa.googleapis.com"
 API_VERSION = "v1internal"
-DEFAULT_IDE_VERSION = "1.23.2"
-
 
 @dataclass(frozen=True)
 class AccountInfo:
@@ -44,19 +44,6 @@ class AccountInfo:
         if self.plan:
             out["plan"] = self.plan
         return out
-
-
-def antigravity_user_agent(version: str = DEFAULT_IDE_VERSION) -> str:
-    sys_name = platform.system().lower() or "linux"
-    if sys_name == "darwin":
-        os_label = "darwin"
-    elif sys_name == "windows":
-        os_label = "windows"
-    else:
-        os_label = "linux"
-    machine = platform.machine().lower()
-    arch = "arm64" if machine in {"arm64", "aarch64"} else "amd64"
-    return f"antigravity/{version} {os_label}/{arch}"
 
 
 def normalize_project_id(raw: Any) -> Optional[str]:
@@ -122,11 +109,10 @@ def _request_json(
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Accept": "application/json",
+        "User-Agent": user_agent or antigravity_user_agent(),
     }
     if data is not None:
         headers["Content-Type"] = "application/json"
-    if user_agent:
-        headers["User-Agent"] = user_agent
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:

@@ -25,6 +25,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from .useragent import antigravity_user_agent
+
 ANTIGRAVITY_CLIENT_ID = (
     "1071006060591-tmhssin2h21lcre235vtolojh4g403ep"
     ".apps.googleusercontent.com"
@@ -166,7 +168,7 @@ def _post_token_form(
         headers={
             "Accept": "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "antigravity-login/0.2",
+            "User-Agent": antigravity_user_agent(),
         },
     )
     try:

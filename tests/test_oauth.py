@@ -12,6 +12,7 @@ from antigravity_login import oauth
 
 class _FakeTokenHandler(http.server.BaseHTTPRequestHandler):
     requests: list[dict[str, str]] = []
+    user_agents: list[str] = []
     next_status: int = 200
     next_body: dict = {}
 
@@ -20,6 +21,7 @@ class _FakeTokenHandler(http.server.BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8")
         fields = {k: v[0] for k, v in urllib.parse.parse_qs(raw).items()}
         self.__class__.requests.append(fields)
+        self.__class__.user_agents.append(self.headers.get("User-Agent", ""))
         payload = json.dumps(self.__class__.next_body).encode("utf-8")
         self.send_response(self.__class__.next_status)
         self.send_header("Content-Type", "application/json")
@@ -35,6 +37,7 @@ class _FakeTokenHandler(http.server.BaseHTTPRequestHandler):
 def fake_token_server():
     class Handler(_FakeTokenHandler):
         requests = []
+        user_agents = []
         next_status = 200
         next_body = {}
 
@@ -215,3 +218,20 @@ def test_token_endpoint_server_error_is_not_relogin_required(fake_token_server):
         oauth.refresh_token("1//04transient", token_url=token_url)
     assert exc.value.status == 503
     assert exc.value.relogin_required is False
+
+
+def test_token_requests_identify_as_antigravity_client(fake_token_server, monkeypatch):
+    monkeypatch.setenv("ANTIGRAVITY_IDE_VERSION", "1.23.2")
+    token_url, handler = fake_token_server
+    handler.next_body = {
+        "access_token": "ya29.fresh",
+        "expires_in": 3600,
+        "token_type": "Bearer",
+    }
+
+    oauth.exchange_code("auth-code-123", "pkce-verifier-xyz", token_url=token_url)
+    oauth.refresh_token("1//04durable", token_url=token_url)
+
+    assert len(handler.user_agents) == 2
+    for ua in handler.user_agents:
+        assert ua.startswith("antigravity/1.23.2 "), f"expected Antigravity UA, got {ua!r}"
